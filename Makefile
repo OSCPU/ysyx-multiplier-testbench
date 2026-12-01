@@ -4,6 +4,9 @@ SHELL := /bin/bash
 
 MILL ?= mill
 MILL_FLAGS ?= --no-server
+# Resolve relative launcher paths before entering the Chisel project; bare names use PATH.
+MILL_LAUNCHER = $(if $(findstring /,$(MILL)),$(if $(filter /%,$(firstword $(MILL))),,$(CURDIR)/))$(MILL)
+CHISEL_MILL = cd ./chisel && '$(MILL_LAUNCHER)' $(MILL_FLAGS)
 VERILATOR ?= verilator
 VERILATOR_FLAGS ?= -Wall -Wno-UNUSEDSIGNAL
 CXX ?= g++
@@ -30,7 +33,7 @@ MCONF := $(KCONFIG)/build/mconf
 # NEMU-style native conf/mconf and generated Make configuration.
 # Config-changing targets must finish before a build reads the resulting config.
 CONFIG_CHANGING_GOALS := menuconfig defconfig olddefconfig clean distclean regression
-ifneq (,$(filter-out $(CONFIG_CHANGING_GOALS) savedefconfig help init,$(or $(MAKECMDGOALS),$(.DEFAULT_GOAL))))
+ifneq (,$(filter-out $(CONFIG_CHANGING_GOALS) savedefconfig help init chisel-compile,$(or $(MAKECMDGOALS),$(.DEFAULT_GOAL))))
 ifneq (,$(filter $(CONFIG_CHANGING_GOALS),$(MAKECMDGOALS)))
 $(error Run configuration, cleanup or regression targets separately from build targets)
 endif
@@ -102,7 +105,7 @@ define traced_run
 	exit $$status
 endef
 
-.PHONY: init all menuconfig defconfig olddefconfig savedefconfig compile rtl sim test wave regression help clean distclean
+.PHONY: init all menuconfig defconfig olddefconfig savedefconfig compile chisel-compile rtl sim test wave regression help clean distclean
 init: tools/kconfig/parser.y
 
 tools/kconfig/parser.y: init.sh
@@ -137,6 +140,10 @@ all: test
 # Build the simulator for the selected language without running tests.
 compile: sim
 
+# Compile the standalone Chisel project without reading simulator configuration.
+chisel-compile:
+	$(CHISEL_MILL) multiplier.compile
+
 # Generated parameters of the adapter (sim/rtl/Multiplier.sv) and the DUT instantiation.
 $(CONFIG_SVH): $(IMPL_FILE) include/config/auto.conf Makefile
 	@mkdir -p '$(dir $@)'
@@ -156,7 +163,7 @@ $(RTL): $(CHISEL_SOURCES) $(IMPL_FILE) include/config/auto.conf Makefile
 	$(call git_commit,generate rtl)
 	rm -rf -- '$(CHISEL_DIR)'
 	@mkdir -p '$(CHISEL_DIR)'
-	cd chisel && $(MILL) $(MILL_FLAGS) multiplier.run '$(WIDTH)' '$(ALGO)' '$(LAT)' '$(CHISEL_DIR)'
+	$(CHISEL_MILL) multiplier.run '$(WIDTH)' '$(ALGO)' '$(LAT)' '$(CHISEL_DIR)'
 endif
 
 rtl: $(RTL) $(CONFIG_SVH)
@@ -182,6 +189,7 @@ regression: .config $(CONF)
 help:
 	@echo 'make menuconfig | defconfig | savedefconfig | olddefconfig'
 	@echo 'make test | wave | regression | rtl | sim | compile | clean | distclean'
+	@echo 'make chisel-compile: compile the Chisel project without simulator configuration'
 	@echo 'Hardware settings: .config (default: width 8, direct A*B in Verilog)'
 	@echo 'Runtime settings: TESTS=10000 SEED=1 TIMEOUT=10000 JOBS=2'
 	@echo 'Custom tests: SUITE=builtin|custom|all VECTORS=file (student/tests/custom_tests.cpp)'

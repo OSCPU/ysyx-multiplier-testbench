@@ -94,6 +94,7 @@ make -f scripts/tracer.mk .clean_index  # 仅在提交异常中断、残留 .git
 * `make wave`：生成 `wave.fst` 波形文件。
 * `make rtl`：仅生成/准备 RTL（Chisel 时生成 Verilog，Verilog 时只生成适配器参数）。
 * `make compile`（等价于 `make sim`）：按当前语言配置构建仿真器，不运行测试。
+* `make chisel-compile`：只编译 `chisel/` 子工程，无需仿真器配置，不生成 RTL。可用 `MILL=./mill` 指定仓库根目录下的 Mill 启动器，用 `MILL_FLAGS` 传入选项。
 * `make regression`：对两种语言、全部实现执行全量回归测试（会改写并在结束后恢复 `.config`；包含 Chisel，因此需要 Mill/JDK）。
 
 配置或清理后再单独执行构建，例如 `make defconfig && make compile`，不要把会修改配置或构建产物的目标与编译目标放在同一次 `make` 调用中。
