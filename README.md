@@ -2,6 +2,10 @@
 
 本项目提供了一套用于乘法器教学的 Verilog/Chisel 测试框架。它通过 `Kconfig` 管理配置，按讲义预置了多种乘法器实现（ROM、累加、移位加、流水线、Wallace 树、Booth2+Wallace 等），每种实现描述自己的接口/时序特征，由框架自动适配并验证。
 
+## 许可证
+
+本仓库的自有代码采用 [MIT 许可证](LICENSE)。`init.sh` 从 [NEMU](https://github.com/NJU-ProjectN/nemu) 获取的 `tools/kconfig/` 是单独提供的第三方依赖，不属于本仓库的 MIT 授权范围；其文件保留各自的版权和许可声明（例如 `conf.c` 标注 `GPL-2.0`）。
+
 ## 快速开始
 
 ### 依赖环境
