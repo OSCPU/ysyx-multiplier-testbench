@@ -28,7 +28,7 @@ config MUL_COMB_ADD
 config MUL_ACCUM
     bool "Accumulating multiplier (fixed multicycle)"
 config MUL_SHIFT_ADD
-    bool "Shift-add multiplier (variable latency, handshake)"
+    bool "Shift-add multiplier (variable latency, start/done)"
 config MUL_PIPE_ACCUM
     bool "Pipelined accumulating multiplier (fixed latency, pipelined)"
 config MUL_PIPE_SHIFT_ADD

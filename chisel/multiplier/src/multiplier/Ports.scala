@@ -10,6 +10,10 @@ class UnsignedPorts(w: Int) extends Bundle {
   val b = Input(UInt(w.W))
   val product = Output(UInt((2 * w).W))
 }
+class StartDonePorts(w: Int) extends UnsignedPorts(w) {
+  val start = Input(Bool())
+  val done = Output(Bool())
+}
 class HandshakePorts(w: Int) extends UnsignedPorts(w) {
   val in_valid = Input(Bool())
   val in_ready = Output(Bool())

@@ -72,7 +72,11 @@ PARAMS_WIDTH := \#(.WIDTH($(WIDTH)))
 PARAMS_FIXED := \#(.WIDTH($(WIDTH)),.LATENCY($(LAT)))
 MUL_PARAMS := $(if $(filter verilog,$(HDL)),$(if $(filter 1,$(IMPL_FIXED_CYCLE)),$(PARAMS_FIXED),$(PARAMS_WIDTH)))
 # Interface family of the DUT: selects which instantiation the adapter compiles.
+ifeq ($(IMPL_START_DONE),1)
+MUL_IF := MUL_IF_START_DONE
+else
 MUL_IF := $(if $(filter 1,$(IMPL_SIGNED)),MUL_IF_SIGNED,$(if $(filter 1,$(IMPL_HANDSHAKE)),MUL_IF_HANDSHAKE,$(if $(filter 1,$(IMPL_CLOCKED)),MUL_IF_TIMED,MUL_IF_COMB)))
+endif
 CONFIG_SVH := $(BUILD_DIR)/mul_config.svh
 SIM := $(BUILD_DIR)/sim
 # Chisel students: Chisel sources are elaborated by the standalone chisel/ project (needs Mill + JDK).
@@ -184,6 +188,7 @@ wave: $(SIM)
 	$(call traced_run,wave,'$(SIM)' $(RUN_ARGS) --trace '$(BUILD_DIR)/wave.fst')
 
 regression: .config $(CONF)
+	VERILATOR='$(VERILATOR)' bash scripts/test-start-done.sh
 	bash scripts/regression.sh
 
 help:
