@@ -1,4 +1,5 @@
 /chisel/out/
+/figs/node_modules/
 /build/
 /tools/kconfig/
 /tools/.kconfig-source.*/

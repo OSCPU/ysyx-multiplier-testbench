@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "devDependencies": {
+    "onml": "2.1.0",
+    "wavedrom": "3.5.0"
+  }
+}

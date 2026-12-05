@@ -50,18 +50,18 @@ make -f scripts/tracer.mk .clean_index  # 仅在提交异常中断、残留 .git
 ## 乘法器实现
 每种实现有独立的 Verilog 文件（`student/rtl/<模块>.v`）和 Chisel 文件（`chisel/multiplier/src/multiplier/impls/<模块>.scala`），只需修改自己所用语言的那一个，缺省内容均为直接使用 `A*B` 的范例实现（已满足该实现的接口约定），在 `缺省实现开始/结束` 之间改写即可。
 
-| id | 实现（讲义） | 时钟 | 延迟 | 流水化输入 | 握手 | 模块 |
+| id | 实现（讲义） | 时钟 | 延迟 | 流水化输入 | 控制接口 | 模块 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `direct` | A*B 直接乘法 | 无（组合） | — | — | 无 | `DirectMultiplier` |
 | `rom` | ROM 查表（位宽 ≤ 8） | 无（组合） | — | — | 无 | `RomMultiplier` |
 | `comb_add` | 组合逻辑部分积累加（任务一） | 无（组合） | — | — | 无 | `CombAddMultiplier` |
 | `accum` | 累加乘法器（任务二） | 有 | 固定 = WIDTH | 否 | 无 | `AccumMultiplier` |
-| `shift_add` | 移位加乘法器（任务三） | 有 | 可变（可提前结束） | — | 有 | `ShiftAddMultiplier` |
+| `shift_add` | 移位加乘法器（任务三） | 有 | 可变（可提前结束） | 否 | `start/done` | `ShiftAddMultiplier` |
 | `pipe_accum` | 流水线化累加（任务四） | 有 | 固定 = WIDTH | 是 | 无 | `PipelinedAccumMultiplier` |
 | `pipe_shift_add` | 流水线化移位加（任务四） | 有 | 固定 = WIDTH | 是 | 无 | `PipelinedShiftAddMultiplier` |
 | `wallace` | Wallace 树（任务五） | 有 | 固定，缺省 CSA 层数+1，可配置 | 是 | 无 | `WallaceMultiplier` |
 | `booth_wallace` | Booth2 + Wallace 树（任务六） | 有 | 固定，缺省 CSA 层数+1，可配置 | 是 | 无 | `BoothWallaceMultiplier` |
-| `signed_direct` | 有符号 A*B（`a_signed`/`b_signed`） | 有 | 可变 | — | 有 | `SignedDirectMultiplier` |
+| `signed_direct` | 有符号 A*B（`a_signed`/`b_signed`） | 有 | 可变 | — | `valid/ready` 握手 | `SignedDirectMultiplier` |
 
 *注：树形乘法器讲义明确无需实现，未预置。Verilog 的辅助模块请放在 `student/rtl/common/`（始终参与编译）；其他实现的骨架文件不会参与编译。Chisel 辅助模块直接写在 Chisel 源文件中，生成时每个模块一个文件。*
 
@@ -75,6 +75,7 @@ make -f scripts/tracer.mk .clean_index  # 仅在提交异常中断、残留 .git
 | `IMPL_FIXED_CYCLE` | 固定延迟：采样输入后恰好 `LATENCY` 个上升沿出结果（Verilog 模块多一个 `LATENCY` 参数） |
 | `IMPL_PIPELINED` | 固定延迟时是否每拍可送入一组输入；否则每 `LATENCY` 拍采样一次 |
 | `IMPL_HANDSHAKE` | `in_valid/in_ready/out_valid/out_ready` 握手，延迟可变，结果按序 |
+| `IMPL_START_DONE` | `start/done` 单笔启动与完成脉冲，延迟可变（缺省关闭） |
 | `IMPL_SIGNED` | 额外有 `a_signed/b_signed`（需握手） |
 | `IMPL_DEFAULT_LATENCY` / `IMPL_LATENCY_CONFIGURABLE` | 由 `$(WIDTH)` 推导的缺省延迟；是否允许 menuconfig 覆盖 |
 | `IMPL_MAX_WIDTH` | 位宽上限 |
@@ -141,11 +142,13 @@ Verilog 模块名即 `IMPL_MODULE`，参数 `WIDTH`（固定延迟实现另有 `
 | :--- | :--- |
 | 组合（`IMPL_CLOCKED=0`） | `a`、`b`（WIDTH 位输入），`product`（2×WIDTH 位输出） |
 | 固定延迟（`IMPL_FIXED_CYCLE=1`） | `clock`、`reset`，加上述 `a`、`b`、`product` |
+| 启动/完成（`IMPL_START_DONE=1`） | `clock`、`reset`、`a`、`b`、`product`，以及 `start`（输入）、`done`（输出） |
 | 握手（`IMPL_HANDSHAKE=1`） | `clock`、`reset`、`a`、`b`、`product`，以及 `in_valid`、`in_ready`、`out_valid`、`out_ready` |
 | 有符号（`IMPL_SIGNED=1`） | 握手端口再加 `a_signed`、`b_signed` |
 
 ### 时序约定
 *   **固定多周期（`IMPL_FIXED_CYCLE=1` 且 `IMPL_PIPELINED=0`）**：假设模块在复位后第 1, L+1, 2L+1... 个上升沿采样输入，在第 L, 2L, 3L... 个上升沿之后输出结果（L 为 `LATENCY`）。学员需遵守该采样节拍。
 *   **固定延迟流水线（`IMPL_FIXED_CYCLE=1` 且 `IMPL_PIPELINED=1`）**：每拍采样输入，经过 L 个上升沿后结果可用，允许每拍一组输入。
+*   **启动/完成（`IMPL_START_DONE=1`）**：空闲时在 `start=1` 的上升沿锁存 `a`、`b`。`start` 只拉高一拍，等待期间保持为 0。最早从启动后的下一个上升沿起，乘法器可以更新 `product` 并同时拉高 `done` 一拍。调用方看到 `done=1` 就可读取结果，并可在紧接着的上升沿启动下一笔。`product` 保持到下一笔完成。复位取消计算并清除 `done`，复位后的首个结果完成前 `product` 未定义。
 *   **握手（`IMPL_HANDSHAKE=1`）**：仅在 `in_valid && in_ready` 的上升沿接收请求、在 `out_valid && out_ready` 的上升沿取走结果；结果须按请求顺序返回；复位应取消在途请求。
 *   **其他**：时序实现均使用 `clock` 上升沿与同步高有效 `reset`。
