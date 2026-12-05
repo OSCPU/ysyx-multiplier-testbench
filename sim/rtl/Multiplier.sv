@@ -4,6 +4,7 @@
 //
 // The parameters below mirror the flags of impls/<id>.mk.
 //   handshake                 : student's valid/ready signals are forwarded directly
+//   start/done                : one operation at a time, variable latency
 //   combinational             : result is available in the same cycle as the request
 //   fixed-cycle, pipelined    : one request per cycle, result LATENCY edges later
 //   fixed-cycle, multicycle   : one request every LATENCY cycles (sampled at phase 0), result LATENCY edges later
@@ -39,6 +40,35 @@ module Multiplier #(
     // The DUT instantiation is chosen by the preprocessor (MUL_IF_*): the ports differ per interface,
     // so the instances of the other interfaces must not even be parsed against this module.
     generate
+`ifdef MUL_IF_START_DONE
+    begin : g_start_done
+        reg running, result_pending;
+        wire done;
+        wire start = io_in_valid && io_in_ready;
+        wire out_fire = io_out_valid && io_out_ready;
+
+        assign io_out_valid = !reset && (result_pending || (running && done));
+        assign io_in_ready = !reset && ((!running && !result_pending) || out_fire);
+        assign io_out_bits = product;
+
+        `MUL_MODULE `MUL_PARAMS dut (
+            .clock(clock), .reset(reset), .a(io_in_bits_a), .b(io_in_bits_b),
+            .start(start), .done(done), .product(product));
+
+        always @(posedge clock) begin
+            if (reset) begin
+                running <= 0;
+                result_pending <= 0;
+            end else begin
+                if (start) running <= 1;
+                else if (done) running <= 0;
+                // The DUT keeps product stable. Block new starts while its result is waiting.
+                result_pending <= io_out_valid && !io_out_ready;
+                assert (!done || running) else $fatal(1, "unexpected start/done completion");
+            end
+        end
+    end
+`else
     if (HANDSHAKE) begin : g_handshake
         wire in_valid = io_in_valid && !reset;
         wire in_ready, out_valid;
@@ -112,6 +142,7 @@ module Multiplier #(
         always @(posedge clock)
             assert (!enq_valid || enq_ready) else $fatal(1, "adapter result buffer overflow");
     end
+`endif
     endgenerate
 endmodule
 
