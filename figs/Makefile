@@ -4,11 +4,17 @@
 NODE ?= node
 ASCIIWAVE ?= asciiwave
 
-.PHONY: svg ascii
-svg: shift-add-start-done.svg
+WAVES := shift-add-start-done accum
+SVGS := $(addsuffix .svg,$(WAVES))
 
-shift-add-start-done.svg: shift-add-start-done.json render-wave.js package-lock.json Makefile
+.PHONY: svg ascii ascii-accum
+svg: $(SVGS)
+
+$(SVGS): %.svg: %.json render-wave.js package-lock.json Makefile
 	$(NODE) render-wave.js $< $@
 
 ascii: shift-add-start-done.json
+	@$(ASCIIWAVE) --hscale=1 $<
+
+ascii-accum: accum.json
 	@$(ASCIIWAVE) --hscale=1 $<
